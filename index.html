@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gênio Quiz</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #222;
+      color: #fff;
+      text-align: center;
+      padding: 50px;
+      margin: 0;
+      position: relative;
+    }
+
+    .container, .quiz-container {
+      max-width: 600px;
+      margin: auto;
+      background: #333;
+      padding: 20px;
+      border-radius: 10px;
+      position: relative;
+    }
+
+    button {
+      background-color: #00bfff;
+      color: white;
+      padding: 15px 25px;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      margin: 10px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    button:hover {
+      background-color: #009acd;
+      transform: scale(1.05);
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    #clock {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background-color: rgba(0, 0, 0, 0.5);
+      color: #00ffff;
+      font-family: 'Courier New', Courier, monospace;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 14px;
+      user-select: none;
+      z-index: 20;
+      cursor: default;
+    }
+
+    #trap-button {
+      background-color: green;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 5px;
+      font-size: 14px;
+      cursor: pointer;
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Relógio -->
+  <div id="clock">00:00:00</div>
+
+  <div class="container" id="main">
+    <h1>Gênio Quiz</h1>
+    <button onclick="startQuiz()">Começar o Quiz</button>
+  </div>
+
+  <div class="quiz-container" id="quiz" style="display: none;">
+    <div class="status">
+      <p>Vidas: <span id="lives">3</span></p>
+      <p>Tempo: <span id="timer">10</span>s</p>
+    </div>
+    <h2 id="question"></h2>
+    <div id="answers"></div>
+  </div>
+
+  <script>
+    // Atualiza o relógio
+    function updateClock() {
+      const clock = document.getElementById('clock');
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      clock.textContent = `${hours}:${minutes}:${seconds}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    const questions = [
+      {
+       question: "Quantas letras tem a palavra 'alfabeto'?",
+        answers: ["8", "9", "7", "10"],
+        correct: 0 
+      },
+      {
+          question: "Quanto é 2 + 2?",
+          answers: ["4", "22", "Dois patinhos na lagoa", "Peixe"],
+          correct: 2 
+      },
+      {
+         question: "Você já errou quantas até agora?",
+  answers: ["Nenhuma", "Todas", "Algumas", "Essa"],
+  correct: 3 
+      },    
+      {
+        question: "Clique na resposta certa 👇",
+        answers: ["Essa", "Essa", "Essa", "Nenhuma"],
+        correct: -1,
+        trap: true
+      },
+      {
+       question: "O que tem mãos mas não pode pegar nada?",
+        answers: ["Boneca", "Robô", "Livro", "Espelho"],
+        correct: -1,
+        clockAnswer: true 
+      }
+    ];
+
+    let currentQuestion = 0;
+    let lives = 5;
+    let timeLeft = 20;
+    let timerInterval;
+
+    function startQuiz() {
+      document.getElementById("main").style.display = "none";
+      document.getElementById("quiz").style.display = "block";
+      currentQuestion = 0;
+      lives = 5;
+      document.getElementById("lives").textContent = lives;
+      showQuestion();
+    }
+
+    function showQuestion() {
+      clearInterval(timerInterval);
+      timeLeft = 20;
+      document.getElementById("timer").textContent = timeLeft;
+
+      const q = questions[currentQuestion];
+      document.getElementById("question").textContent = q.question;
+
+      const answersDiv = document.getElementById("answers");
+      answersDiv.innerHTML = "";
+
+      // Remove botão de pegadinha se existir
+      const existingTrap = document.getElementById("trap-button");
+      if (existingTrap) existingTrap.remove();
+
+      // Desativa clique no relógio
+      const clock = document.getElementById('clock');
+      clock.style.cursor = "default";
+      clock.onclick = null;
+
+      // Se a resposta é clicar no relógio
+      if (q.clockAnswer) {
+        clock.style.cursor = "pointer";
+        clock.onclick = () => correctAnswer();
+      }
+
+      // Se for pergunta de pegadinha, cria botão escondido
+      if (q.trap) {
+        const trapBtn = document.createElement("button");
+        trapBtn.textContent = "Essa é a certa 😉";
+        trapBtn.id = "trap-button";
+        trapBtn.onclick = () => correctAnswer();
+        document.body.appendChild(trapBtn);
+      }
+
+      // Cria botões visíveis (mesmo que todos estejam errados)
+      q.answers.forEach((answer, index) => {
+        const btn = document.createElement("button");
+        btn.textContent = answer;
+        btn.onclick = () => checkAnswer(index);
+        answersDiv.appendChild(btn);
+      });
+
+      // Timer
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timer").textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          loseLife();
+        }
+      }, 1000);
+    }
+
+    function checkAnswer(index) {
+      clearInterval(timerInterval);
+      const q = questions[currentQuestion];
+
+      if (q.trap || q.clockAnswer) {
+        loseLife();
+        return;
+      }
+
+      if (index === q.correct) {
+        correctAnswer();
+      } else {
+        loseLife();
+      }
+    }
+
+    function correctAnswer() {
+      const clock = document.getElementById('clock');
+      clock.onclick = null;
+      clock.style.cursor = "default";
+
+      const trapBtn = document.getElementById("trap-button");
+      if (trapBtn) trapBtn.remove();
+
+      currentQuestion++;
+      if (currentQuestion >= questions.length) {
+        document.getElementById("quiz").innerHTML = `
+          <h2>🎉 Parabéns! Você completou o Gênio Quiz!</h2>
+          <button onclick="restartQuiz()">Jogar novamente</button>
+        `;
+      } else {
+        showQuestion();
+      }
+    }
+
+    function loseLife() {
+      lives--;
+      document.getElementById("lives").textContent = lives;
+
+      if (lives <= 0) {
+        clearInterval(timerInterval);
+        document.getElementById("quiz").innerHTML = `
+          <h2>😢 Game Over! Tente novamente.</h2>
+          <button onclick="restartQuiz()">Reiniciar</button>
+        `;
+        const trapBtn = document.getElementById("trap-button");
+        if (trapBtn) trapBtn.remove();
+      } else {
+        alert("Você errou ou o tempo acabou! -1 vida");
+        showQuestion();
+      }
+    }
+
+    function restartQuiz() {
+      clearInterval(timerInterval);
+
+      lives = 3;
+      currentQuestion = 0;
+
+      document.getElementById("quiz").innerHTML = `
+        <div class="status">
+          <p>Vidas: <span id="lives">3</span></p>
+          <p>Tempo: <span id="timer">10</span>s</p>
+        </div>
+        <h2 id="question"></h2>
+        <div id="answers"></div>
+      `;
+
+      document.getElementById("quiz").style.display = "block";
+      showQuestion();
+    }
+  </script>
+
+</body>
+</html>
+
